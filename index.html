@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PHYSICS– Energy Lab</title>
+
+<style>
+:root{
+--bg:#05080a;
+--accent:#00f2ff;
+--pot:#ff0055;
+--kin:#00ff88;
+--font:'Orbitron',sans-serif;
+}
+
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500&display=swap');
+
+body{
+margin:0;
+font-family:'Rajdhani',sans-serif;
+background:var(--bg);
+color:white;
+overflow:hidden;
+}
+
+.screen{
+display:none;
+height:100vh;
+width:100vw;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+position:absolute;
+padding:10px;
+box-sizing:border-box;
+}
+
+.active{display:flex;}
+
+h1,h2{font-family:var(--font);text-align:center;}
+
+.grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+gap:10px;
+width:100%;
+max-height:70vh;
+overflow:auto;
+}
+
+.card{
+background:rgba(255,255,255,0.05);
+border:1px solid #222;
+padding:12px;
+border-radius:12px;
+cursor:pointer;
+text-align:center;
+font-size:14px;
+}
+
+.card:hover{
+border-color:var(--accent);
+background:rgba(0,242,255,0.1);
+}
+
+canvas{
+background:rgba(0,0,0,0.5);
+border:2px solid #333;
+border-radius:15px;
+width:100%;
+max-width:800px;
+height:auto;
+touch-action:none;
+}
+
+.btn{
+padding:10px 20px;
+border:1px solid var(--accent);
+background:transparent;
+color:var(--accent);
+font-family:var(--font);
+cursor:pointer;
+margin:5px;
+}
+
+.quiz-box{
+max-width:500px;
+text-align:center;
+}
+
+.option{
+margin:8px 0;
+padding:10px;
+background:rgba(255,255,255,0.1);
+border-radius:8px;
+cursor:pointer;
+}
+
+.option:hover{
+background:rgba(0,242,255,0.3);
+}
+</style>
+</head>
+
+<body>
+
+<!-- START -->
+<div id="screen-start" class="screen active">
+<h1>PHYSICS</h1>
+<p>Mobile Energy Lab + Quiz </p>
+<button class="btn" onclick="nav('screen-home')">ENTER</button>
+</div>
+
+<!-- HOME -->
+<div id="screen-home" class="screen">
+<h2>Select Mode</h2>
+<div class="grid">
+<div class="card" onclick="loadGame('gravity')">THE DROP</div>
+<div class="card" onclick="loadGame('pendulum')">PENDULUM</div>
+<div class="card" onclick="loadGame('spring')">SPRING</div>
+<div class="card" onclick="nav('screen-quiz')">QUIZ MODE</div>
+</div>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="screen">
+<button class="btn" onclick="nav('screen-home')">EXIT</button>
+<div>
+PE: <span id="pe" style="color:var(--pot)">0</span> |
+KE: <span id="ke" style="color:var(--kin)">0</span>
+</div>
+<canvas id="gameCanvas" width="800" height="450"></canvas>
+</div>
+
+<!-- QUIZ -->
+<div id="screen-quiz" class="screen">
+<button class="btn" onclick="nav('screen-home')">EXIT</button>
+<div class="quiz-box">
+<h2>Energy Quiz</h2>
+<p id="question"></p>
+<div id="options"></div>
+<p id="score"></p>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("gameCanvas");
+const ctx=canvas.getContext("2d");
+
+let currentMode="";
+let p={x:400,y:100,vx:0,vy:0,angle:1,angV:0};
+let dragging=false;
+
+/* Navigation */
+function nav(id){
+document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+document.getElementById(id).classList.add("active");
+}
+
+/* Load Game */
+function loadGame(mode){
+currentMode=mode;
+p={x:400,y:100,vx:0,vy:0,angle:1,angV:0};
+nav("screen-game");
+requestAnimationFrame(gameLoop);
+}
+
+/* Touch Support */
+function getPos(e){
+const rect=canvas.getBoundingClientRect();
+const x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+const y=(e.touches?e.touches[0].clientY:e.clientY)-rect.top;
+return {x,y};
+}
+
+canvas.addEventListener("mousedown",()=>dragging=true);
+canvas.addEventListener("touchstart",()=>dragging=true);
+window.addEventListener("mouseup",()=>dragging=false);
+window.addEventListener("touchend",()=>dragging=false);
+
+canvas.addEventListener("mousemove",(e)=>{
+if(!dragging)return;
+let m=getPos(e);
+p.x=m.x;
+p.y=m.y;
+});
+
+canvas.addEventListener("touchmove",(e)=>{
+if(!dragging)return;
+let m=getPos(e);
+p.x=m.x;
+p.y=m.y;
+});
+
+/* Game Loop */
+function gameLoop(){
+if(!document.getElementById("screen-game").classList.contains("active")) return;
+ctx.clearRect(0,0,800,450);
+let pe=0,ke=0;
+
+if(currentMode==="gravity"){
+if(!dragging){p.vy+=0.6;p.y+=p.vy;}
+if(p.y>420){p.y=420;p.vy*=-0.8;}
+pe=(420-p.y)*2;
+ke=(p.vy*p.vy)*2;
+drawOrb(p.x,p.y,pe,ke);
+}
+
+else if(currentMode==="pendulum"){
+const L=200,ox=400,oy=50;
+p.angV+=(-0.01)*Math.sin(p.angle);
+p.angle+=p.angV;
+p.x=ox+L*Math.sin(p.angle);
+p.y=oy+L*Math.cos(p.angle);
+ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(p.x,p.y);ctx.stroke();
+pe=(L-L*Math.cos(p.angle))*5;
+ke=Math.abs(p.angV*10000);
+drawOrb(p.x,p.y,pe,ke);
+}
+
+else if(currentMode==="spring"){
+let dx=p.x-400;
+p.vx+=-0.02*dx;
+p.x+=p.vx;
+p.y=225;
+pe=Math.abs(dx)*5;
+ke=(p.vx*p.vx)*3;
+drawOrb(p.x,p.y,pe,ke);
+}
+
+document.getElementById("pe").innerText=Math.floor(pe);
+document.getElementById("ke").innerText=Math.floor(ke);
+
+requestAnimationFrame(gameLoop);
+}
+
+function drawOrb(x,y,pe,ke){
+ctx.shadowBlur=20;
+ctx.shadowColor=pe>ke?"#ff0055":"#00ff88";
+ctx.fillStyle=pe>ke?"#ff0055":"#00ff88";
+ctx.beginPath();
+ctx.arc(x,y,20,0,Math.PI*2);
+ctx.fill();
+ctx.shadowBlur=0;
+}
+
+/* QUIZ SYSTEM */
+const quiz=[
+{q:"What energy does a raised object have?",a:["Kinetic","Potential","Sound"],correct:1},
+{q:"What energy does a moving object have?",a:["Heat","Kinetic","Light"],correct:1},
+{q:"Energy cannot be created or destroyed. This is?",a:["Gravity Law","Energy Conservation","Motion Rule"],correct:1},
+{q:"Compressed spring stores?",a:["Elastic Potential","Chemical","Thermal"],correct:0},
+{q:"A pendulum at highest point has mostly?",a:["Kinetic","Potential","No energy"],correct:1}
+];
+
+let qIndex=0;
+let score=0;
+
+function loadQuiz(){
+qIndex=0;
+score=0;
+showQuestion();
+}
+
+function showQuestion(){
+if(qIndex>=quiz.length){
+document.getElementById("question").innerText="Quiz Complete!";
+document.getElementById("options").innerHTML="";
+document.getElementById("score").innerText="Final Score: "+score+"/"+quiz.length;
+return;
+}
+let q=quiz[qIndex];
+document.getElementById("question").innerText=q.q;
+let optHTML="";
+q.a.forEach((choice,i)=>{
+optHTML+=`<div class="option" onclick="checkAnswer(${i})">${choice}</div>`;
+});
+document.getElementById("options").innerHTML=optHTML;
+document.getElementById("score").innerText="Score: "+score;
+}
+
+function checkAnswer(i){
+if(i===quiz[qIndex].correct) score++;
+qIndex++;
+showQuestion();
+}
+
+document.querySelector("[onclick=\"nav('screen-quiz')\"]")
+.addEventListener("click",loadQuiz);
+</script>
+
+</body>
+</html>
